@@ -21,29 +21,40 @@ class Gestao:
     def adicionar_produtos (self, produto, quantidade):
         cursor = self.conn.cursor()
         cursor.execute(
-                       "INSERT INTO estoque (produto, quantidade) VALUES (?,?)", (produto, quantidade))
+                       "SELECT quantidade FROM estoque WHERE produto=? COLLATE NOCASE", (produto,)) 
+        resultado = cursor.fetchone()
+        if resultado:
+            nova_quantidade = resultado[0] + quantidade
+            cursor.execute("UPDATE estoque SET quantidade=? WHERE produto=? COLLATE NOCASE",
+            (nova_quantidade, produto))
+        else:
+            cursor.execute(
+                "INSERT INTO estoque (produto, quantidade) VALUES (?,?)", (produto, quantidade)
+            )
         self.conn.commit()
         
     def remover_produto(self, produto,quantidade):
         cursor = self.conn.cursor()
         cursor.execute(
-            "SELECT quantidade FROM estoque WHERE produto=?", (produto,))
+            "SELECT quantidade FROM estoque WHERE produto=? COLLATE NOCASE", (produto,))
         resultado = cursor.fetchone()
         if resultado:
             estoque_atual = resultado[0]
             if estoque_atual >= quantidade:
-                cursor.execute("UPDATE estoque SET quantidade=? WHERE produto=?", 
+                cursor.execute("UPDATE estoque SET quantidade=? WHERE produto=? COLLATE NOCASE", 
                                (estoque_atual - quantidade, produto))
                 self.conn.commit()
+                return True, f"{quantidade} unidade(s) de {produto} removida(s) com sucesso."
+        
             else:
-                print(f"Quantidade insuficiente de {produto} em estoque.")
+                return False, f"Quantidade insuficiente de {produto} em estoque."
         else:
-            print(f"{produto} não encontrado no estoque.")
+            return False, f"{produto} não encontrado no estoque."
             
     def consultar_estoque(self, produto):
         cursor = self.conn.cursor()
         cursor.execute(
-                       "SELECT quantidade FROM estoque WHERE produto=?", (produto,))
+                       "SELECT quantidade FROM estoque WHERE produto=? COLLATE NOCASE", (produto,))
         resultado = cursor.fetchone()
         if resultado:
             return resultado[0]
@@ -52,9 +63,10 @@ class Gestao:
         
     def listar_produtos(self):
         cursor = self.conn.cursor()
-        cursor.execute("SELECT produto FROM estoque")
+        cursor.execute("SELECT produto, quantidade FROM estoque")
         produtos = cursor.fetchall()
-        return [produto[0] for produto in produtos]
+        return produtos
+       
     
 class InterfaceEstoque:
     def __init__(self, root, sistema_gestao):
@@ -68,7 +80,7 @@ class InterfaceEstoque:
         self.entry_produto = tk.Entry(root, font=("Arial", 11), width=30)
         self.entry_produto.pack()
         
-        tk.Label(root, text="Quantidade:", font=("Arial", 11).pack(pady=5))
+        tk.Label(root, text="Quantidade:", font=("Arial", 11)).pack(pady=5)
         self.entry_quantidade = tk.Entry(root, font=("Arial", 11), width=30)
         self.entry_quantidade.pack()
         # CRIA BOTÃO DE AÇÃO 
@@ -77,7 +89,7 @@ class InterfaceEstoque:
         frame_botao.pack(pady=15)
         
         tk.Button(frame_botao, text="Adicionar", bg="#4CAF50", fg="white", width=12, command=self.acao_adicionar).grid(row=0, column=0, padx=5)
-        tk.Button(frame_botao, text="Remover", bg="#f44336", fg="white", width=12, command=self.acao_remover.grid(row=0, column=1, padx=5))
+        tk.Button(frame_botao, text="Remover", bg="#f44336", fg="white", width=12, command=self.acao_remover).grid(row=0, column=1, padx=5)
         tk.Button(frame_botao, text="Consultar", bg="#2196F3", fg="white", width=12, command=self.acao_consultar).grid(row=0, column=2, padx=5)
         
         #TABELA PARA LISTAR PRODUTOS
